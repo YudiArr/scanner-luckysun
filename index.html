@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-  <base target="_top">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Stok Luckysun QR</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     * { box-sizing: border-box; }
@@ -18,9 +19,8 @@
     header.mode-masuk { background: #16a34a; }
     header.mode-keluar { background: #dc2626; }
     header.mode-opname { background: #2563eb; }
-
     #reader {
-      width: 100%; border-radius: 12px; overflow: hidden;
+      width: 100%; min-height: 240px; border-radius: 12px; overflow: hidden;
       background: #0f172a; margin-bottom: 12px;
     }
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
@@ -32,7 +32,6 @@
     .tab.active.masuk { border-color: #16a34a; background: #dcfce7; color: #166534; }
     .tab.active.keluar { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
     .tab.active.opname { border-color: #2563eb; background: #dbeafe; color: #1e40af; }
-
     .card {
       background: #fff; padding: 14px; border-radius: 14px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
@@ -48,55 +47,39 @@
     }
     .info-ok { background: #f1f5f9; border-left: 4px solid #0ea5e9; }
     .info-err { background: #fee2e2; border-left: 4px solid #dc2626; color: #991b1b; }
-
-    button.submit {
-      margin-top: 14px; border: none; color: #fff;
-      font-weight: 700; cursor: pointer;
-    }
+    button.submit { margin-top: 14px; border: none; color: #fff; font-weight: 700; cursor: pointer; }
     button.submit.masuk { background: #16a34a; }
     button.submit.keluar { background: #dc2626; }
     button.submit.opname { background: #2563eb; }
     button.submit:disabled { background: #94a3b8; }
-
-    #status {
-      margin-top: 12px; padding: 10px 12px; border-radius: 9px;
-      font-size: 0.9rem; font-weight: 600; display: none;
-    }
+    #status { margin-top: 12px; padding: 10px 12px; border-radius: 9px; font-size: 0.9rem; font-weight: 600; display: none; }
     .ok { background: #dcfce7; color: #166534; }
     .err { background: #fee2e2; color: #991b1b; }
   </style>
 </head>
 <body>
   <header id="appHeader" class="mode-masuk">MODE: BARANG MASUK</header>
-
   <div class="tabs">
     <button type="button" class="tab masuk active" onclick="setMode('MASUK')">+ MASUK</button>
     <button type="button" class="tab keluar" onclick="setMode('KELUAR')">- KELUAR</button>
     <button type="button" class="tab opname" onclick="setMode('OPNAME')">OPNAME</button>
   </div>
-
   <div id="reader"></div>
-
   <div class="card">
     <label for="sku">SKU Internal</label>
     <input id="sku" placeholder="Scan QR atau ketik (mis. SNS-LJ18-Z-EX)" onchange="cekProduk()" />
-
     <div id="infoProduk"></div>
-
     <label id="lblJumlah" for="jumlah">Jumlah Masuk</label>
-    <input id="jumlah" type="number" min="0" value="1" />
-
+    <input id="jumlah" type="number" min="1" value="1" />
     <label for="keterangan">Keterangan / Catatan</label>
     <input id="keterangan" placeholder="Mis. Restock / Order / Cek Rak" />
-
     <label for="admin">Admin</label>
     <input id="admin" placeholder="Nama admin" />
-
     <button id="btnSubmit" type="button" class="submit masuk" onclick="kirim()">Simpan Barang Masuk</button>
     <div id="status"></div>
   </div>
-
   <script>
+    const API_URL = 'TEMPEL_WEB_APP_URL_KAMU_DI_SINI';
     let mode = 'MASUK';
     let lastScanTime = 0;
     let lastScanCode = '';
@@ -107,34 +90,42 @@
       const header = document.getElementById('appHeader');
       const btn = document.getElementById('btnSubmit');
       const lbl = document.getElementById('lblJumlah');
-
       if (m === 'MASUK') {
         document.querySelector('.tab.masuk').classList.add('active');
         header.className = 'mode-masuk'; header.textContent = 'MODE: BARANG MASUK';
         btn.className = 'submit masuk'; btn.textContent = 'Simpan Barang Masuk';
-        lbl.textContent = 'Jumlah Masuk';
-        document.getElementById('jumlah').min = '1';
+        lbl.textContent = 'Jumlah Masuk'; document.getElementById('jumlah').min = '1';
       } else if (m === 'KELUAR') {
         document.querySelector('.tab.keluar').classList.add('active');
         header.className = 'mode-keluar'; header.textContent = 'MODE: BARANG KELUAR';
         btn.className = 'submit keluar'; btn.textContent = 'Simpan Barang Keluar';
-        lbl.textContent = 'Jumlah Keluar';
-        document.getElementById('jumlah').min = '1';
+        lbl.textContent = 'Jumlah Keluar'; document.getElementById('jumlah').min = '1';
       } else {
         document.querySelector('.tab.opname').classList.add('active');
         header.className = 'mode-opname'; header.textContent = 'MODE: STOCK OPNAME';
         btn.className = 'submit opname'; btn.textContent = 'Simpan Hasil Opname';
-        lbl.textContent = 'Stok Fisik di Rak';
-        document.getElementById('jumlah').min = '0';
+        lbl.textContent = 'Stok Fisik di Rak'; document.getElementById('jumlah').min = '0';
       }
       document.getElementById('status').style.display = 'none';
     }
 
-    function cekProduk() {
+    async function callApi(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Gagal terhubung ke Sheet');
+      return json.data;
+    }
+
+    async function cekProduk() {
       const sku = document.getElementById('sku').value.trim();
       const box = document.getElementById('infoProduk');
       if (!sku) { box.style.display = 'none'; return; }
-      google.script.run.withSuccessHandler(res => {
+      try {
+        const res = await callApi({ action: 'lookup', sku });
         box.style.display = 'block';
         if (res.found) {
           box.className = 'info-ok';
@@ -144,63 +135,57 @@
           box.className = 'info-err';
           box.textContent = `SKU "${res.sku}" tidak ditemukan di Monitoring Stok.`;
         }
-      }).getProdukBySKU(sku);
+      } catch (e) {
+        box.style.display = 'block';
+        box.className = 'info-err';
+        box.textContent = e.message;
+      }
     }
 
-    function kirim() {
+    async function kirim() {
       const btn = document.getElementById('btnSubmit');
       const status = document.getElementById('status');
       btn.disabled = true;
       status.style.display = 'none';
-
-      const onOk = res => {
+      try {
+        const sku = document.getElementById('sku').value.trim();
+        const jumlah = document.getElementById('jumlah').value;
+        const payload = mode === 'OPNAME'
+          ? { action: 'opname', sku, stokFisik: jumlah, keterangan: document.getElementById('keterangan').value, admin: document.getElementById('admin').value }
+          : { action: 'transaksi', tipe: mode, sku, jumlah, keterangan: document.getElementById('keterangan').value, admin: document.getElementById('admin').value };
+        const res = await callApi(payload);
         status.className = 'ok';
         status.textContent = res.pesan;
         status.style.display = 'block';
         document.getElementById('jumlah').value = mode === 'OPNAME' ? res.stokBaru : 1;
         document.getElementById('keterangan').value = '';
-        cekProduk();
-        btn.disabled = false;
-      };
-      const onErr = err => {
+        await cekProduk();
+      } catch (e) {
         status.className = 'err';
-        status.textContent = err.message;
+        status.textContent = e.message;
         status.style.display = 'block';
+      } finally {
         btn.disabled = false;
-      };
-
-      if (mode === 'OPNAME') {
-        google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr).simpanOpname({
-          sku: document.getElementById('sku').value,
-          stokFisik: document.getElementById('jumlah').value,
-          keterangan: document.getElementById('keterangan').value,
-          admin: document.getElementById('admin').value
-        });
-      } else {
-        google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr).simpanTransaksi({
-          sku: document.getElementById('sku').value,
-          tipe: mode,
-          jumlah: document.getElementById('jumlah').value,
-          keterangan: document.getElementById('keterangan').value,
-          admin: document.getElementById('admin').value
-        });
       }
     }
 
-    const scanner = new Html5QrcodeScanner(
-      'reader',
+    const qr = new Html5Qrcode('reader');
+    qr.start(
+      { facingMode: 'environment' },
       { fps: 10, qrbox: { width: 220, height: 220 } },
-      false
-    );
-    scanner.render((decodedText) => {
-      const now = Date.now();
-      const code = decodedText.trim();
-      if (code === lastScanCode && now - lastScanTime < 2000) return;
-      lastScanCode = code;
-      lastScanTime = now;
-      if (navigator.vibrate) navigator.vibrate(100);
-      document.getElementById('sku').value = code;
-      cekProduk();
+      async (decodedText) => {
+        const now = Date.now();
+        const code = decodedText.trim();
+        if (code === lastScanCode && now - lastScanTime < 2000) return;
+        lastScanCode = code;
+        lastScanTime = now;
+        if (navigator.vibrate) navigator.vibrate(100);
+        document.getElementById('sku').value = code;
+        await cekProduk();
+      },
+      () => {}
+    ).catch(err => {
+      document.getElementById('reader').innerHTML = `<div style="color:#fff;padding:16px">Kamera gagal dibuka: ${err}</div>`;
     });
   </script>
 </body>
